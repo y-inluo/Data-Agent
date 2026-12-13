@@ -32,16 +32,23 @@ def _col_stats(s: pd.Series) -> dict:
     s_num = pd.to_numeric(s, errors="coerce")
     n = len(s)
     miss = int(s.isna().sum())
-    uniq = int(s_num.nunique(dropna=True))
+    is_num = bool(pd.api.types.is_numeric_dtype(s))
+    # 文本列不能走 pd.to_numeric（会全变 NaN 导致唯一值恒为 0），必须用原序列统计
+    uniq = int(s_num.nunique(dropna=True)) if is_num else int(s.nunique(dropna=True))
     d = {
         "column": str(s.name),
         "dtype": str(s.dtype),
         "missing": miss,
         "missing_rate": round(miss / n, 4) if n else 0.0,
         "n_unique": uniq,
-        "is_numeric": bool(pd.api.types.is_numeric_dtype(s)),
-        "is_binary": bool(uniq <= 2 and set(s_num.dropna().unique()) <= {0, 1}),
+        "is_numeric": is_num,
+        # 文本列的空集合会被 set() <= {0,1} 判成 True，必须先用 is_num 拦住
+        "is_binary": bool(is_num and 1 <= uniq <= 2
+                          and set(s_num.dropna().unique()) <= {0, 1}),
     }
+    # 近常量判定对所有列都适用（文本列也可能 99% 是同一个值），所以统一用原序列算
+    if uniq > 0:
+        d["top_share"] = round(float(s.value_counts(normalize=True, dropna=True).iloc[0]), 4)
     if d["is_numeric"] and uniq > 0:
         d["min"] = float(np.nanmin(s_num))
         d["median"] = float(np.nanmedian(s_num))
@@ -74,8 +81,8 @@ def build_profile(df: pd.DataFrame, label: str | None = None) -> dict:
                     "suggestion": "建议还原为 NaN 后再插补，并保留缺失指示变量",
                 })
 
-        # 2) 近常量
-        if c.get("top_share", 1.0) >= NEAR_CONST:
+        # 2) 近常量（top_share 只对有取值的列存在；标签列不参与判定）
+        if name != label and c.get("top_share") is not None and c["top_share"] >= NEAR_CONST:
             findings.append({
                 "level": "info", "column": name, "issue": "近常量列",
                 "detail": f"单一取值占 {c['top_share']:.1%}，方差极小",

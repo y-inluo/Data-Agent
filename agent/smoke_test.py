@@ -45,4 +45,34 @@ for kind in plots.PLOT_KINDS:
     else:
         print(f"  plot skip: {kind}")
 print(f"plots rendered: {ok}/{len(plots.PLOT_KINDS)}")
+
+# ---- 回归测试：混合类型表（文本列 + 缺失 + ID 列）----
+# aki.xlsx 全是数值列，覆盖不到"文本列没有 top_share"这类分支，这里显式造一份。
+import numpy as np  # noqa: E402
+
+rng = np.random.default_rng(0)
+mixed = pd.DataFrame({
+    "MSZoning": ["RL"] * 90 + ["RM"] * 8 + ["FV"] * 2,
+    "Street": ["Pave"] * 98 + ["Grvl"] * 2,
+    "Alley": [None] * 95 + ["Grvl"] * 5,
+    "LotArea": rng.integers(1000, 20000, 100),
+    "YearBuilt": rng.integers(1900, 2020, 100),
+    "SalePrice": rng.integers(50000, 500000, 100),
+    "Id": range(100),
+})
+print("mixed shape:", mixed.shape)
+mlabel = prof.detect_label(mixed)
+pm = prof.build_profile(mixed, mlabel)
+print("mixed label:", mlabel, "| findings:", len(pm["findings"]))
+for f in pm["findings"][:6]:
+    print(f"  [{f['level']}] {f['column']}: {f['issue']} — {f['detail'][:40]}")
+mk = 0
+for kind in plots.PLOT_KINDS:
+    got = plots.render(kind, mixed, mlabel)
+    if got:
+        got[1].savefig(OUT / f"mixed_{kind}.png", bbox_inches="tight")
+        mk += 1
+    print(f"  mixed plot {'ok  ' if got else 'skip'}: {kind}")
+print(f"mixed plots: {mk}/{len(plots.PLOT_KINDS)}")
+
 print("smoke PASS")
