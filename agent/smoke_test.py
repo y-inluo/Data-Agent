@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,7 +12,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from core.profile import build_profile, detect_label, profile_to_text
-from core.plots import PLOT_KINDS, render, render_many
+from core.plots import PLOT_KINDS, FONT_PATH, render, render_many
 from core import llm
 
 
@@ -113,6 +114,29 @@ def test_all_variable_plots():
     print("all 25 numeric columns / 3 pages / label & constants / outliers / category totals / required plots: PASS")
 
 
+def test_bundled_font():
+    from matplotlib import ft2font
+    from matplotlib.text import Text
+    assert FONT_PATH.is_file()
+    coverage = ft2font.FT2Font(str(FONT_PATH)).get_charmap()
+    assert all(ord(c) in coverage for c in "特征关系散点图原始尺度有效样本数量分布缺失相关性最强离群变量")
+    # 模拟默认字体没有中文的环境，验证每个图中的文字绑定到实际字体文件。
+    with plt.rc_context({"font.family": "DejaVu Sans", "font.sans-serif": ["DejaVu Sans"]}):
+        for kind in PLOT_KINDS:
+            for _, fig in render_many(kind, synthetic_data(), "target"):
+                for text in fig.findobj(match=Text):
+                    if text.get_text():
+                        assert Path(text.get_fontproperties().get_file()) == FONT_PATH
+                with warnings.catch_warnings():
+                    warnings.filterwarnings("error", message="Glyph .* missing from font")
+                    image = io.BytesIO()
+                    fig.savefig(image, format="png", bbox_inches="tight")
+                    if kind == "scatter":
+                        (Path(__file__).resolve().parent / "_smoke" / "font_scatter.png").write_bytes(image.getvalue())
+                plt.close(fig)
+    print("bundled CJK font / no-system-CJK simulation / all 9 plot kinds without missing glyphs: PASS")
+
+
 # AI 辅助：模拟服务响应和断网，验证规划白名单及真实的 API 消息结构，不产生外部请求。
 def test_llm(profile):
     bad = {"plots": [{"kind": "execute_python", "columns": ["unknown"]}, {"kind": []}]}
@@ -193,6 +217,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     frame, profile = test_core()
     test_all_variable_plots()
+    test_bundled_font()
     test_llm(profile)
     if args.ui:
         test_ui(frame)

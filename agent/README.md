@@ -39,6 +39,7 @@ agent/
 ├── .gitignore
 ├── packages.txt           # Linux 云端中文字体
 ├── README.md
+├── assets/fonts/          # 随应用打包的中文字体、许可证和来源说明
 └── core/
     ├── __init__.py
     ├── profile.py         # 通用数据体检与摘要
@@ -98,7 +99,7 @@ LLM_MODEL=glm-4-flash
 源代码仓库：[y-inluo/Data-Agent](https://github.com/y-inluo/Data-Agent)。程序保存在仓库的 `agent/` 文件夹中，部署入口为 `agent/app.py`。
 
 1. 将本目录的源代码和配置模板放入 GitHub 仓库，检查 `.env`、`.streamlit/secrets.toml`、`.venv`、`_smoke` 和数据文件未被提交。不要上传工作区根目录的其他作业文件。
-2. 在 Streamlit Community Cloud 选择仓库 `y-inluo/Data-Agent`、分支 `main`，入口填 `agent/app.py`。Linux字体依赖须在仓库根目录的 `packages.txt` 声明；该仓库已有 `fonts-wqy-zenhei`，程序支持此字体回退。`agent/packages.txt` 另提供 Noto 字体包选项，只有移动到仓库根目录才会被云端自动读取。若要使 `.streamlit/config.toml` 在云端生效，也需将其放在仓库根目录下的 `.streamlit/` 中。
+2. 在 Streamlit Community Cloud 选择仓库 `y-inluo/Data-Agent`、分支 `main`，入口填 `agent/app.py`。字体已随 `agent/assets/fonts/` 打包，程序直接注册并按文件路径绑定到每个文字对象，无需运行时下载，也不依赖系统字体缓存。字体来自 Noto 官方项目，原字体与 SIL OFL 1.1 许可证一起分发。仓库根目录原有的字体依赖可保留作为备用；`agent/packages.txt` 只有移动到仓库根目录才会被云端自动读取。若要使 `.streamlit/config.toml` 在云端生效，也需将其放在仓库根目录下的 `.streamlit/` 中。
 3. 选择与本地一致的Python版本。在 Advanced settings → Secrets 填写下列内容（也可先不配置，以规则模式启动）：
 
 ```toml
@@ -109,7 +110,7 @@ LLM_MODEL = "glm-4-flash"
 
 程序显式兼容读取 `st.secrets` 和环境变量；根级 Secrets 也可由 Streamlit 暴露为环境变量，无需依赖此行为。
 
-4. 部署后确认 `packages.txt` 安装的中文字体生效；查看图表是否有方块字。测试刷新、CSV/XLSX上传、无标签数据、无Key降级、已配置Key的真实请求。
+4. 部署后重新点击“开始分析”，确保使用新字体生成图片；旧结果中的PNG不能仅靠换字体恢复。查看图表是否有方块字。测试刷新、CSV/XLSX上传、无标签数据、无Key降级、已配置Key的真实请求。
 5. 记录公开访问地址、部署日期和至少两个月后的维护截止日期；在此期间保留仓库、服务及必要配额，定期访问检查。当前尚未完成线上可用性验收，不能承诺已达到两个月要求。
 
 待补截图：部署配置页、线上首页、一次完整分析。PPT可按“任务与范围—总体架构—三部分实现—本地验证—部署配置—效果截图与访问地址—限制和AI说明”组织。
@@ -136,6 +137,7 @@ LLM_MODEL = "glm-4-flash"
 | 九类图表生成，直方图中文及log1p标题显示 | 通过 |
 | 25个数值变量分3页覆盖（含标签、常量、全缺失），离群点保留 | 通过 |
 | 分类频数包含其余类别与缺失、模型漏选时补齐基础EDA图 | 通过 |
+| 模拟系统默认字体不支持中文，九类图表直接使用随附字体，无缺字警告 | 通过 |
 | 无标签、纯文本、全缺失、常量、单行、无穷值、字符串标签 | 通过 |
 | 分析与绘图不修改原始DataFrame | 通过 |
 | 模型计划白名单、模拟API请求及失败降级 | 通过 |

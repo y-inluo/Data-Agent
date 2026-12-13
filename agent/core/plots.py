@@ -2,24 +2,43 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+from matplotlib.text import Text
 from core.profile import numeric_features
 
-# AI 辅助：Windows / Linux 字体回退；云端通过 packages.txt 安装 Noto。
+# AI 辅助：直接注册随程序分发的字体文件，不依赖云端安装或字体缓存。
+FONT_PATH = Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansCJKsc-Regular.otf"
+_bundled_name = None
+if FONT_PATH.is_file():
+    font_manager.fontManager.addfont(str(FONT_PATH))
+    _bundled_name = font_manager.FontProperties(fname=str(FONT_PATH)).get_name()
 _available = {f.name for f in font_manager.fontManager.ttflist}
-_candidates = ["Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans CJK JP", "WenQuanYi Zen Hei", "SimHei"]
+_candidates = [_bundled_name, "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans CJK JP", "WenQuanYi Zen Hei", "SimHei"]
+plt.rcParams["font.family"] = "sans-serif"
 plt.rcParams["font.sans-serif"] = [f for f in _candidates if f in _available] + ["DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 plt.rcParams["figure.dpi"] = 110
 PLOT_LOCK = threading.RLock()
 PLOT_KINDS = ("label_dist", "missing", "hist", "corr_heatmap", "top_corr_label", "box_by_label",
               "box_all", "category_dist", "scatter")
-PLOT_VERSION = 2
+PLOT_VERSION = 3
+
+
+def _finish(title, fig):
+    # 将具体字体文件绑定到每个文字对象，保留字号；即便其他库重设rcParams也有效。
+    if FONT_PATH.is_file():
+        for text in fig.findobj(match=Text):
+            properties = text.get_fontproperties().copy()
+            properties.set_file(str(FONT_PATH))
+            text.set_fontproperties(properties)
+    fig.tight_layout()
+    return title, fig
 
 
 # AI 辅助：每页最多9列，覆盖所有数值列（包括常量、全缺失列及数值标签）。
@@ -69,8 +88,7 @@ def _distribution_pages(kind, df):
             ax.set_visible(False)
         title = f"{heading} · 第{start // 9 + 1}/{(len(cols) + 8) // 9}页"
         fig.suptitle(title, fontsize=11)
-        fig.tight_layout()
-        yield title, fig
+        yield _finish(title, fig)
 
 
 def render_many(kind, df, label=None, columns=None):
@@ -146,8 +164,7 @@ def render(kind, df, label=None, columns=None):
             ax.set_visible(False)
         title = "数值分布" + ("（长尾列已取 log1p）" if transformed else "")
         fig.suptitle(title)
-        fig.tight_layout()
-        return title, fig
+        return _finish(title, fig)
     elif kind == "corr_heatmap":
         if len(num.columns) < 2:
             return None
@@ -190,8 +207,7 @@ def render(kind, df, label=None, columns=None):
             ax.set_title(f"r={r:.3f} · 有效n={len(paired)}")
         title = "特征关系散点图（相关性最强的最多3对，原始尺度）"
         fig.suptitle(title, fontsize=11)
-        fig.tight_layout()
-        return title, fig
+        return _finish(title, fig)
     else:
         if label is None or not 2 <= df[label].nunique() <= 10 or num.empty:
             return None
@@ -205,8 +221,6 @@ def render(kind, df, label=None, columns=None):
             ax.set_xlabel(str(label))
         title = "按标签分组的箱线图（隐藏离群点标记，未删除数据）"
         fig.suptitle(title, fontsize=11)
-        fig.tight_layout()
-        return title, fig
+        return _finish(title, fig)
     ax.set_title(title)
-    fig.tight_layout()
-    return title, fig
+    return _finish(title, fig)
