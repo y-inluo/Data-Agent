@@ -149,8 +149,11 @@ def plot_box_by_label(df, label, top=6):
     groups = sorted(df[label].dropna().unique())
     for ax, c in zip(axes, cols):
         data = [pd.to_numeric(df.loc[df[label] == g, c], errors="coerce").dropna() for g in groups]
-        bp = ax.boxplot(data, labels=[f"{label}={g}" for g in groups],
-                        patch_artist=True, widths=0.55)
+        bp = ax.boxplot(data, patch_artist=True, widths=0.55)
+        # 不传 labels=/tick_labels=：matplotlib 3.9 弃用 labels、新版已移除，
+        # 而旧版又没有 tick_labels。用 set_xticks + set_xticklabels 全版本通用。
+        ax.set_xticks(range(1, len(groups) + 1))
+        ax.set_xticklabels([f"{label}={g}" for g in groups], fontsize=8)
         for patch, col in zip(bp["boxes"], ["#8fb8de", "#c96a5a"]):
             patch.set_facecolor(col)
             patch.set_alpha(0.8)
