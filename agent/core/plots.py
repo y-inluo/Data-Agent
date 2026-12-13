@@ -5,17 +5,52 @@ LLM 规划时只能从这个白名单里选，避免它给出无法执行的图�
 每个函数返回 (标题, Figure)，无法绘制时返回 None。
 """
 
+import os
+
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
 
 # 中文字体：按平台优先级回退，matplotlib 会依次尝试直到找到有该字形的字体。
-# Windows 有微软雅黑；Linux（Streamlit Cloud）没有，必须靠仓库里的 packages.txt
-# 安装 fonts-wqy-zenhei，否则中文全部渲染成方块（tofu）。
-# 注意：末尾的 DejaVu Sans 不含中文，只作兜底防止找不到任何字体时报错。
+# Windows/macOS 自带中文字体，按名字就能命中；Linux（Streamlit Cloud）没有，
+# 必须靠**仓库根目录**的 packages.txt 安装 fonts-wqy-zenhei（注意：放在子目录里
+# 平台不会读取），再由下面的 _register_cjk_fonts() 把字体文件显式注册进来。
+# 末尾的 DejaVu Sans 不含中文，只作兜底防止找不到任何字体时报错。
+_CJK_FONT_FILES = [
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
+    "C:/Windows/Fonts/msyh.ttc",
+    "C:/Windows/Fonts/simhei.ttf",
+    "/System/Library/Fonts/PingFang.ttc",
+]
+
+
+def _register_cjk_fonts():
+    """把磁盘上能找到的中文字体文件注册给 matplotlib。
+
+    只往 rcParams 里写字体名是不够的：font_manager 的缓存可能没扫到新装的字体，
+    直接 addfont() 能绕开缓存问题。返回注册成功的文件名列表，便于排查。
+    """
+    registered = []
+    for path in _CJK_FONT_FILES:
+        try:
+            if os.path.exists(path):
+                font_manager.fontManager.addfont(path)
+                registered.append(os.path.basename(path))
+        except Exception:  # 单文件失败不应影响出图
+            continue
+    return registered
+
+
+CJK_FONTS_FOUND = _register_cjk_fonts()
+
 plt.rcParams["font.sans-serif"] = [
     "Microsoft YaHei",      # Windows
     "SimHei",               # Windows 备选
