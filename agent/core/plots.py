@@ -12,7 +12,20 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+# 中文字体：按平台优先级回退，matplotlib 会依次尝试直到找到有该字形的字体。
+# Windows 有微软雅黑；Linux（Streamlit Cloud）没有，必须靠仓库里的 packages.txt
+# 安装 fonts-wqy-zenhei，否则中文全部渲染成方块（tofu）。
+# 注意：末尾的 DejaVu Sans 不含中文，只作兜底防止找不到任何字体时报错。
+plt.rcParams["font.sans-serif"] = [
+    "Microsoft YaHei",      # Windows
+    "SimHei",               # Windows 备选
+    "PingFang SC",          # macOS
+    "Hiragino Sans GB",     # macOS 备选
+    "WenQuanYi Zen Hei",    # Linux: apt fonts-wqy-zenhei
+    "WenQuanYi Micro Hei",  # Linux: apt fonts-wqy-microhei
+    "Noto Sans CJK SC",     # Linux: apt fonts-noto-cjk
+    "DejaVu Sans",          # 兜底（无中文）
+]
 plt.rcParams["axes.unicode_minus"] = False
 plt.rcParams["figure.dpi"] = 110
 plt.rcParams["axes.grid"] = False
