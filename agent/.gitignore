@@ -1,5 +1,12 @@
-.env
-_smoke/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.env
+.env.*
+!.env.example
 .streamlit/secrets.toml
+_smoke/
+*.xlsx
+*.xls
+*.csv
+*.log
