@@ -1,0 +1,5 @@
+.env
+_smoke/
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
